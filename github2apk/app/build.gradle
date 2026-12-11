@@ -18,7 +18,9 @@ try {
 if (parsedUrl.scheme != "https" || !parsedUrl.host || parsedUrl.userInfo != null) {
     throw new GradleException("START_URL must be a valid HTTPS URL without embedded credentials.")
 }
-if (!(appId ==~ /[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+/)) {
+def appIdParts = appId.split(/\\./, -1)
+def validAppId = appIdParts.length >= 2 && appIdParts.every { it ==~ /[A-Za-z][A-Za-z0-9_]*/ }
+if (!validAppId) {
     throw new GradleException("APP_ID must be a valid Android application ID, e.g. id.rolinknet.mysite")
 }
 if (appName.isEmpty() || appName.length() > 40) {
@@ -30,7 +32,7 @@ if (buildVersionCode < 1) {
 
 android {
     namespace 'id.rolinknet.github2apk'
-    compileSdkVersion 35
+    compileSdk 35
 
     defaultConfig {
         applicationId appId
