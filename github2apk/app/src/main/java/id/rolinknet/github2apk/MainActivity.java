@@ -29,6 +29,11 @@ import android.app.DownloadManager;
 import android.os.Environment;
 import android.webkit.DownloadListener;
 import android.webkit.MimeTypeMap;
+import android.webkit.JavascriptInterface;
+import android.util.Base64;
+import android.media.MediaScannerConnection;
+import java.io.File;
+import java.io.FileOutputStream;
 
 import java.net.URI;
 
@@ -153,9 +158,15 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        webView.addJavascriptInterface(new BlobDownloadBridge(), "AndroidDownload");
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
             try {
                 Uri downloadUri = Uri.parse(url);
+                if ("blob".equalsIgnoreCase(downloadUri.getScheme())) {
+                    String safeUrl = url.replace("\\", "\\\\").replace("'", "\\'");
+                    webView.evaluateJavascript("(function(){var u='" + safeUrl + "';fetch(u).then(function(r){return r.blob()}).then(function(b){var fr=new FileReader();fr.onloadend=function(){AndroidDownload.save(fr.result.split(',')[1], b.type || 'application/octet-stream', 'rolinknet-apk.zip')};fr.readAsDataURL(b)}).catch(function(e){AndroidDownload.fail(String(e))})})()", null);
+                    return;
+                }
                 if (downloadUri.getScheme() == null || !downloadUri.getScheme().equalsIgnoreCase("https")) {
                     Toast.makeText(MainActivity.this, "Unduhan hanya diizinkan melalui HTTPS.", Toast.LENGTH_LONG).show();
                     return;
@@ -223,6 +234,47 @@ public class MainActivity extends Activity {
             webView.loadUrl(BuildConfig.START_URL);
         } else {
             webView.restoreState(savedInstanceState);
+        }
+    }
+
+
+    private class BlobDownloadBridge {
+        @JavascriptInterface
+        public void save(String base64, String mimeType, String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    Uri current = Uri.parse(webView.getUrl());
+                    if (!"https".equalsIgnoreCase(current.getScheme())
+                            || !"giatnoamd-code.github.io".equalsIgnoreCase(current.getHost())
+                            || current.getPath() == null || !current.getPath().startsWith("/rolinknet")) {
+                        Toast.makeText(MainActivity.this, "Sumber unduhan tidak diizinkan.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                    if (data.length > 100 * 1024 * 1024) {
+                        Toast.makeText(MainActivity.this, "Ukuran file melebihi batas 100 MB.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String cleanName = (fileName == null ? "unduhan.zip" : fileName).replaceAll("[^A-Za-z0-9._-]", "_");
+                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (!dir.exists()) dir.mkdirs();
+                    File out = new File(dir, cleanName);
+                    try (FileOutputStream stream = new FileOutputStream(out)) {
+                        stream.write(data);
+                    }
+                    MediaScannerConnection.scanFile(MainActivity.this,
+                            new String[]{out.getAbsolutePath()}, new String[]{mimeType}, null);
+                    Toast.makeText(MainActivity.this, "File tersimpan di folder Download.", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Gagal menyimpan file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void fail(String error) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Unduhan blob gagal: " + error, Toast.LENGTH_LONG).show());
         }
     }
 
