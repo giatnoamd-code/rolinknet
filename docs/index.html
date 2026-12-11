@@ -24,13 +24,20 @@ h1{font-size:clamp(30px,6vw,48px);line-height:1.08;margin:0 0 12px;letter-spacin
 <label class="label" for="appName">Nama aplikasi</label>
 <input id="appName" type="text" maxlength="40" placeholder="Contoh: Rolinknet Store">
 <div class="hint">Nama yang tampil di layar Android (maksimal 40 karakter).</div>
+<label class="label" for="icon">Ikon aplikasi (PNG/JPEG)</label>
+<input id="icon" type="file" accept="image/png,image/jpeg">
+<div class="hint">Opsional, maksimal 250 KB. Disarankan gambar persegi.</div>
+<label class="label" for="token">GitHub Fine-grained Token</label>
+<input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
+<div class="hint">Izin repository ini saja: Contents Read and write, Actions Read and write. Token hanya dipakai sementara dan tidak disimpan.</div>
 <label class="label" for="appId">Application ID unik</label>
 <input id="appId" type="text" placeholder="id.rolinknet.rolinkstore" autocomplete="off">
 <div class="hint">Gunakan ID berbeda untuk aplikasi berbeda. Untuk update aplikasi yang sama, pertahankan ID ini.</div>
-<button class="btn" id="build">Salin URL &amp; buka GitHub Actions</button>
+<button class="btn" id="build">Build APK langsung dari halaman ini</button>
 <a class="btn" id="openWorkflow" href="https://github.com/giatnoamd-code/rolinknet/actions/workflows/build-apk.yml" target="_blank" rel="noopener" style="margin-top:10px;background:#047857">Buka menu Run workflow di GitHub</a>
 <div class="status" id="status" role="status" aria-live="polite"></div>
-<div class="warning">Demi keamanan, dashboard tidak menyimpan token GitHub. Setelah halaman Actions terbuka, tekan <b>Run workflow</b>, lalu isi website_url, app_name, dan application_id sesuai data di atas.</div>
+<div id="progressBox" style="display:none;margin-top:14px"><div id="progressText" class="status"></div><div style="height:12px;background:#26364f;border-radius:99px;overflow:hidden"><div id="progressBar" style="height:100%;width:0;background:#34d399;transition:width .4s"></div></div><div id="artifactLink" style="margin-top:12px"></div></div>
+<div class="warning">GitHub mewajibkan token untuk memulai build dari website. Gunakan Fine-grained token yang dibatasi hanya untuk repository rolinknet.</div>
 <div class="steps"><div class="step"><b>1 · Masukkan URL</b>Gunakan alamat HTTPS yang kamu miliki atau berhak kemas.</div><div class="step"><b>2 · Jalankan build</b>Tempel URL di formulir GitHub Actions.</div><div class="step"><b>3 · Unduh APK</b>Setelah sukses, buka Artifacts pada detail build.</div></div>
 </section>
 <section class="card">
@@ -47,20 +54,27 @@ const appName=document.getElementById("appName"),appId=document.getElementById("
 site.value=localStorage.getItem("github2apk_last_url")||"";
 appName.value=localStorage.getItem("github2apk_app_name")||"";
 appId.value=localStorage.getItem("github2apk_app_id")||"";
+const iconInput=document.getElementById("icon"),tokenInput=document.getElementById("token");
+const progressBox=document.getElementById("progressBox"),progressText=document.getElementById("progressText"),progressBar=document.getElementById("progressBar"),artifactLink=document.getElementById("artifactLink");
+const api="https://api.github.com/repos/"+owner+"/"+repo;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function gh(path,token,options={}){const r=await fetch(api+path,{...options,headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",Authorization:"Bearer "+token,...(options.headers||{})}});if(!r.ok){let j={};try{j=await r.json()}catch{}throw new Error(j.message||("GitHub API "+r.status))}return r.status===204?null:r.json()}
+function progress(p,t){progressBox.style.display="block";progressBar.style.width=p+"%";progressText.textContent=t}
 document.getElementById("build").addEventListener("click",async()=>{
- const value=site.value.trim();
- let parsed;
- try{parsed=new URL(value)}catch{status.textContent="Alamat URL belum valid. Periksa kembali.";return}
- if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password){status.textContent="URL harus HTTPS dan tidak boleh berisi username/password.";return}
- const name=appName.value.trim(),id=appId.value.trim();
- if(!name||name.length>40){status.textContent="Isi nama aplikasi 1–40 karakter.";return}
- if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)){status.textContent="Application ID tidak valid. Contoh: id.rolinknet.tokoku";return}
- localStorage.setItem("github2apk_last_url",value);
- localStorage.setItem("github2apk_app_name",name);
- localStorage.setItem("github2apk_app_id",id);
- try{await navigator.clipboard.writeText(value);status.textContent="URL disalin. Isi tiga kolom workflow: website_url, app_name, application_id."}
- catch{status.textContent="Data tersimpan di browser. Isi tiga kolom workflow secara manual."}
- window.location.href=workflow;
+const value=site.value.trim(),name=appName.value.trim(),id=appId.value.trim(),token=tokenInput.value.trim(),icon=iconInput.files[0];
+let u;try{u=new URL(value)}catch{status.textContent="URL tidak valid.";return}
+if(u.protocol!=="https:"||!u.hostname||u.username||u.password){status.textContent="URL harus HTTPS valid.";return}
+if(!name||name.length>40){status.textContent="Nama aplikasi wajib 1–40 karakter.";return}
+if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)){status.textContent="Application ID tidak valid.";return}
+if(!token){status.textContent="Masukkan GitHub Fine-grained token.";return}
+if(icon&&(!["image/png","image/jpeg"].includes(icon.type)||icon.size>256000)){status.textContent="Ikon harus PNG/JPEG maksimal 250 KB.";return}
+const btn=document.getElementById("build");btn.disabled=true;artifactLink.innerHTML="";progress(5,"Menyiapkan build…");
+try{
+if(icon){progress(10,"Mengunggah ikon…");const path="/contents/github2apk/app/src/main/res/drawable-nodpi/launcher_icon.png";let old=null;try{old=await gh(path,token)}catch(e){if(!String(e.message).includes("Not Found"))throw e}const buf=new Uint8Array(await icon.arrayBuffer());let bin="";buf.forEach(x=>bin+=String.fromCharCode(x));const body={message:"Upload launcher icon from web dashboard",content:btoa(bin),branch:"main"};if(old&&old.sha)body.sha=old.sha;await gh(path,token,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
+progress(20,"Mengirim perintah build ke GitHub…");await gh("/actions/workflows/build-apk.yml/dispatches",token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:"main",inputs:{website_url:value,app_name:name,application_id:id}})});status.textContent="Build terkirim. Memantau proses…";
+let run=null;for(let n=0;n<90;n++){await wait(5000);const d=await gh("/actions/workflows/build-apk.yml/runs?branch=main&per_page=10",token);run=d.workflow_runs.find(x=>x.event==="workflow_dispatch"&&Date.now()-new Date(x.created_at).getTime()<600000);if(run&&run.status==="completed"){if(run.conclusion==="success"){progress(100,"Build berhasil! APK siap diunduh.");artifactLink.innerHTML="<a class=btn target=_blank rel=noopener href="+JSON.stringify(run.html_url)+">Buka hasil build dan unduh APK</a>"}else{progress(100,"Build gagal. Buka log build.");artifactLink.innerHTML="<a target=_blank rel=noopener href="+JSON.stringify(run.html_url)+">Lihat log error</a>"}break}progress(run&&run.status==="in_progress"?65:30,run&&run.status==="in_progress"?"APK sedang dibuat…":"Build sedang mengantre…")}
+if(!run||run.status!=="completed")progress(90,"Build masih berjalan. Periksa riwayat build di bawah.");
+}catch(e){progress(100,"Gagal: "+e.message)}finally{btn.disabled=false;tokenInput.value=""}
 });
 const runs=document.getElementById("runs");
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
