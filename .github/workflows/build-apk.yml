@@ -103,6 +103,27 @@ jobs:
             } >> "$GITHUB_ENV"
           fi
 
+      - name: Prepare custom launcher icon
+        run: |
+          set -euo pipefail
+          ICON="github2apk/app/src/main/res/drawable-nodpi/launcher_icon.png"
+          if [ -f "$ICON" ]; then
+            python3 -m pip install --quiet Pillow
+            python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          p = Path("github2apk/app/src/main/res/drawable-nodpi/launcher_icon.png")
+          im = Image.open(p).convert("RGBA")
+          side = min(im.size)
+          left, top = (im.width-side)//2, (im.height-side)//2
+          im = im.crop((left, top, left+side, top+side)).resize((512,512), Image.Resampling.LANCZOS)
+          im.save(p, "PNG", optimize=True)
+          print("Custom launcher icon prepared.")
+          PY
+          else
+            echo "::notice::No custom icon uploaded; using default icon."
+          fi
+
       - name: Build signed release APK
         env:
           WEBSITE_URL: ${{ inputs.website_url }}
