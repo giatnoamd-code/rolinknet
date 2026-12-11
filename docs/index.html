@@ -21,9 +21,15 @@ h1{font-size:clamp(30px,6vw,48px);line-height:1.08;margin:0 0 12px;letter-spacin
 <label class="label" for="site">Alamat website</label>
 <input id="site" type="url" inputmode="url" placeholder="https://contoh.com" autocomplete="url">
 <div class="hint">Gunakan alamat HTTPS lengkap. Contoh: https://rolinknet.id</div>
+<label class="label" for="appName">Nama aplikasi</label>
+<input id="appName" type="text" maxlength="40" placeholder="Contoh: Rolinknet Store">
+<div class="hint">Nama yang tampil di layar Android (maksimal 40 karakter).</div>
+<label class="label" for="appId">Application ID unik</label>
+<input id="appId" type="text" placeholder="id.rolinknet.rolinkstore" autocomplete="off">
+<div class="hint">Gunakan ID berbeda untuk aplikasi berbeda. Untuk update aplikasi yang sama, pertahankan ID ini.</div>
 <button class="btn" id="build">Salin URL &amp; buka GitHub Actions</button>
 <div class="status" id="status" role="status" aria-live="polite"></div>
-<div class="warning">Demi keamanan, dashboard ini tidak menyimpan token GitHub. Setelah halaman Actions terbuka, tekan <b>Run workflow</b> dan tempel URL pada kolom website_url.</div>
+<div class="warning">Demi keamanan, dashboard tidak menyimpan token GitHub. Setelah halaman Actions terbuka, tekan <b>Run workflow</b>, lalu isi website_url, app_name, dan application_id sesuai data di atas.</div>
 <div class="steps"><div class="step"><b>1 · Masukkan URL</b>Gunakan alamat HTTPS yang kamu miliki atau berhak kemas.</div><div class="step"><b>2 · Jalankan build</b>Tempel URL di formulir GitHub Actions.</div><div class="step"><b>3 · Unduh APK</b>Setelah sukses, buka Artifacts pada detail build.</div></div>
 </section>
 <section class="card">
@@ -36,15 +42,23 @@ h1{font-size:clamp(30px,6vw,48px);line-height:1.08;margin:0 0 12px;letter-spacin
 const owner="giatnoamd-code",repo="rolinknet";
 const workflow="https://github.com/"+owner+"/"+repo+"/actions/workflows/build-apk.yml";
 const site=document.getElementById("site"),status=document.getElementById("status");
+const appName=document.getElementById("appName"),appId=document.getElementById("appId");
 site.value=localStorage.getItem("github2apk_last_url")||"";
+appName.value=localStorage.getItem("github2apk_app_name")||"";
+appId.value=localStorage.getItem("github2apk_app_id")||"";
 document.getElementById("build").addEventListener("click",async()=>{
  const value=site.value.trim();
  let parsed;
  try{parsed=new URL(value)}catch{status.textContent="Alamat URL belum valid. Periksa kembali.";return}
  if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password){status.textContent="URL harus HTTPS dan tidak boleh berisi username/password.";return}
+ const name=appName.value.trim(),id=appId.value.trim();
+ if(!name||name.length>40){status.textContent="Isi nama aplikasi 1–40 karakter.";return}
+ if(!/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)){status.textContent="Application ID tidak valid. Contoh: id.rolinknet.tokoku";return}
  localStorage.setItem("github2apk_last_url",value);
- try{await navigator.clipboard.writeText(value);status.textContent="URL berhasil disalin. Tempel di kolom website_url pada halaman Actions."}
- catch{status.textContent="Salin URL dari kolom di atas, lalu tempel di halaman Actions."}
+ localStorage.setItem("github2apk_app_name",name);
+ localStorage.setItem("github2apk_app_id",id);
+ try{await navigator.clipboard.writeText(value);status.textContent="URL disalin. Isi tiga kolom workflow: website_url, app_name, application_id."}
+ catch{status.textContent="Data tersimpan di browser. Isi tiga kolom workflow secara manual."}
  window.location.href=workflow;
 });
 const runs=document.getElementById("runs");
