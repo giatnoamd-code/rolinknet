@@ -17,15 +17,6 @@ on:
         required: true
         default: "id.rolinknet.github2apk"
         type: string
-      theme_mode:
-        description: "Tema WebView APK"
-        required: true
-        default: "default"
-        type: choice
-        options:
-          - default
-          - light
-          - dark
 
 permissions:
   contents: read
@@ -149,14 +140,12 @@ jobs:
           WEBSITE_URL: ${{ inputs.website_url }}
           APP_NAME: ${{ inputs.app_name }}
           APP_ID: ${{ inputs.application_id }}
-          THEME_MODE: ${{ inputs.theme_mode }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
           gradle --no-daemon -p github2apk assembleRelease \
             "-PSTART_URL=$WEBSITE_URL" \
             "-PAPP_NAME=$APP_NAME" \
             "-PAPP_ID=$APP_ID" \
-            "-PTHEME_MODE=$THEME_MODE" \
             "-PVERSION_CODE=$VERSION_CODE"
 
       - name: Prepare APK artifact
