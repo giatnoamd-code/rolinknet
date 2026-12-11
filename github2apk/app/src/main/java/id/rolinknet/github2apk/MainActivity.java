@@ -18,6 +18,10 @@ import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.content.Intent;
 import android.net.Uri;
+import android.app.DownloadManager;
+import android.os.Environment;
+import android.webkit.DownloadListener;
+import android.webkit.MimeTypeMap;
 
 import java.net.URI;
 
@@ -79,6 +83,32 @@ public class MainActivity extends Activity {
                         return false;
                     }
                 }
+            }
+        });
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            try {
+                Uri downloadUri = Uri.parse(url);
+                if (downloadUri.getScheme() == null || !downloadUri.getScheme().equalsIgnoreCase("https")) {
+                    Toast.makeText(MainActivity.this, "Unduhan hanya diizinkan melalui HTTPS.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                DownloadManager.Request request = new DownloadManager.Request(downloadUri);
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                request.setTitle(android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType));
+                request.setDescription("Mengunduh file…");
+                request.setAllowedOverMetered(true);
+                request.setAllowedOverRoaming(false);
+                String fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType);
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+                String cookiesHeader = CookieManager.getInstance().getCookie(url);
+                if (cookiesHeader != null) request.addRequestHeader("Cookie", cookiesHeader);
+                if (userAgent != null) request.addRequestHeader("User-Agent", userAgent);
+                DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (manager == null) throw new IllegalStateException("Download manager tidak tersedia.");
+                manager.enqueue(request);
+                Toast.makeText(MainActivity.this, "Unduhan dimulai. Periksa notifikasi atau folder Download.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "Gagal memulai unduhan: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
         webView.setWebViewClient(new WebViewClient() {
