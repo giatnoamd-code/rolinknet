@@ -7,7 +7,7 @@ plugins {
 def startUrl = providers.gradleProperty("START_URL").orElse("https://example.com").get().trim()
 def appName = providers.gradleProperty("APP_NAME").orElse("WebView APK").get().trim()
 def appId = providers.gradleProperty("APP_ID").orElse("id.rolinknet.github2apk").get().trim()
-def buildVersionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInteger()
+def buildVersionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInteger()\ndef themeMode = providers.gradleProperty("THEME_MODE").orElse("default").get().trim().toLowerCase()\nif (!(themeMode in ["default", "light", "dark"])) throw new GradleException("THEME_MODE must be default, light, or dark.")
 
 def parsedUrl
 try {
@@ -41,7 +41,7 @@ android {
         versionCode buildVersionCode
         versionName "1.0." + buildVersionCode
         manifestPlaceholders = [appLabel: appName]
-        buildConfigField 'String', 'START_URL', JsonOutput.toJson(startUrl)
+        buildConfigField 'String', 'START_URL', JsonOutput.toJson(startUrl)\n        buildConfigField 'String', 'THEME_MODE', JsonOutput.toJson(themeMode)
     }
 
     buildFeatures {
