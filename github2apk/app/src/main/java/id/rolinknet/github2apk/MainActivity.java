@@ -24,6 +24,8 @@ import android.webkit.WebResourceError;
 import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.content.Intent;
+import android.content.ContentValues;
+import android.provider.MediaStore;
 import android.net.Uri;
 import android.app.DownloadManager;
 import android.os.Environment;
@@ -256,14 +258,27 @@ public class MainActivity extends Activity {
                         return;
                     }
                     String cleanName = (fileName == null ? "unduhan.zip" : fileName).replaceAll("[^A-Za-z0-9._-]", "_");
-                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-                    if (!dir.exists()) dir.mkdirs();
-                    File out = new File(dir, cleanName);
-                    try (FileOutputStream stream = new FileOutputStream(out)) {
-                        stream.write(data);
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, cleanName);
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                        Uri savedUri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                        if (savedUri == null) throw new IllegalStateException("Tidak dapat membuat file di folder Download.");
+                        try (java.io.OutputStream stream = getContentResolver().openOutputStream(savedUri)) {
+                            if (stream == null) throw new IllegalStateException("Tidak dapat membuka file tujuan.");
+                            stream.write(data);
+                        }
+                    } else {
+                        File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                        if (!dir.exists()) dir.mkdirs();
+                        File out = new File(dir, cleanName);
+                        try (FileOutputStream stream = new FileOutputStream(out)) {
+                            stream.write(data);
+                        }
+                        MediaScannerConnection.scanFile(MainActivity.this,
+                                new String[]{out.getAbsolutePath()}, new String[]{mimeType}, null);
                     }
-                    MediaScannerConnection.scanFile(MainActivity.this,
-                            new String[]{out.getAbsolutePath()}, new String[]{mimeType}, null);
                     Toast.makeText(MainActivity.this, "File tersimpan di folder Download.", Toast.LENGTH_LONG).show();
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Gagal menyimpan file: " + e.getMessage(), Toast.LENGTH_LONG).show();
