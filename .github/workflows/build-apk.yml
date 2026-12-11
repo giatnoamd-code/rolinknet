@@ -121,7 +121,18 @@ jobs:
           print("Custom launcher icon prepared.")
           PY
           else
-            echo "::notice::No custom icon uploaded; using default icon."
+            mkdir -p "$(dirname "$ICON")"
+            python3 -m pip install --quiet Pillow
+            python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          p = Path("github2apk/app/src/main/res/drawable-nodpi/launcher_icon.png")
+          im = Image.new("RGBA", (512,512), (18, 40, 68, 255))
+          d = ImageDraw.Draw(im)
+          d.rounded_rectangle((48,48,464,464), radius=100, fill=(37,99,235,255))
+          d.text((174,135), "R", fill="white", stroke_width=2)
+          im.save(p, "PNG", optimize=True)
+          PY
           fi
 
       - name: Build signed release APK
