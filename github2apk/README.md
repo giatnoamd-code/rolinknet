@@ -1,26 +1,35 @@
 # Github2Apk — URL to Android APK
 
-Build an installable Android APK from an HTTPS website using GitHub Actions.
+Build an installable Android APK from an HTTPS website using GitHub Actions. The Android application is native and uses Android System WebView to render the selected website.
 
-## How it works
+## Dashboard
 
-1. Create a GitHub repository from these files.
-2. Open **Actions → Build WebView APK → Run workflow**.
-3. Enter the website URL (must start with `https://`), then run the workflow.
-4. When the run finishes, download **webview-apk** from the run's Artifacts section.
-5. Extract the ZIP and install the APK on Android.
+The static dashboard is in `docs/index.html`. It validates an HTTPS URL, copies it, opens the GitHub Actions workflow, and displays recent public build runs.
 
-The app is a native Android application whose website content is rendered by Android System WebView. This is the practical native-WebView approach for turning arbitrary websites into APKs.
+**Important:** GitHub does not allow an unauthenticated GitHub Pages page to start a workflow securely. For that reason, the dashboard does not contain a Personal Access Token. After it opens the workflow page, paste the copied URL into `website_url` and press **Run workflow**. Never put a GitHub token in the HTML or commit one to this repository.
 
-## Important signing note
+### Enable GitHub Pages once
 
-- If repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD`, and `ANDROID_KEY_PASSWORD` are configured, the workflow uses that persistent signing key. This is the correct option for publishing updates to the same app.
-- If those secrets are absent, the workflow creates a temporary signing key so the APK can be installed and tested. A later build will have a different signing identity and **cannot update** an APK signed by the previous temporary key. Back up and use a persistent keystore before distributing the app.
-- Never commit a keystore or signing passwords to the repository.
+1. Open repository **Settings → Pages**.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Save, then open **Actions → Deploy Github2Apk Dashboard** and run the workflow (or push a change under `docs/`).
+4. When deployment succeeds, the dashboard will be available at:
 
-## Configure persistent signing (recommended)
+   `https://giatnoamd-code.github.io/rolinknet/`
 
-Create a release keystore securely on a trusted computer. Base64-encode the keystore file, then add these repository Actions secrets:
+## Build an APK
+
+1. Open **Actions → Build WebView APK → Run workflow**.
+2. Enter a complete HTTPS website URL.
+3. When the run finishes successfully, open the run and download the `webview-apk` artifact.
+4. Extract the ZIP. It contains `webview-app.apk` and `SHA256SUMS.txt`.
+5. Install the APK on Android.
+
+The workflow validates the URL, builds the release APK, signs it, and retains the artifact for 14 days.
+
+## Persistent signing key — required for app updates
+
+The workflow can use a persistent release keystore when all four repository Actions secrets below are configured:
 
 | Secret | Value |
 |---|---|
@@ -29,41 +38,28 @@ Create a release keystore securely on a trusted computer. Base64-encode the keys
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `ANDROID_KEY_PASSWORD` | Key password |
 
-Example base64 commands:
-- Linux: `base64 -w 0 release.jks`
-- macOS: `base64 < release.jks`
-- PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))`
-
-Keep the original keystore and passwords in a secure backup. Anyone with the signing key can publish updates as your app.
+If these secrets are absent, the workflow creates a temporary key. This is suitable for testing only: a later temporary key will be different and Android will not accept that later APK as an update to the previously installed app. Configure and securely back up a permanent keystore before distributing the app. Never commit the keystore or passwords to Git.
 
 ## Security behavior
 
-- HTTPS-only website URL; cleartext HTTP is rejected.
+- HTTPS-only start URL; embedded URL credentials are rejected.
 - Android Network Security Config denies cleartext traffic.
 - WebView Safe Browsing is enabled where supported.
-- Mixed content is blocked.
-- WebView file access and content access are disabled.
-- SSL certificate errors are always cancelled; the app never bypasses TLS errors.
-- External/non-HTTPS navigation is not loaded inside the app.
-- JavaScript and DOM storage are enabled because many modern websites require them.
+- Mixed content, file access, and content access are disabled.
+- SSL certificate errors are cancelled; TLS errors are never bypassed.
+- Non-HTTPS navigation is blocked.
+- JavaScript and DOM storage are enabled for modern website compatibility.
 - Third-party cookies are disabled by default.
 - The app does not request location, contacts, camera, microphone, SMS, or storage permissions.
 
-A website can still present its own risks. Only build apps for websites you own or are authorized to package. This template is not a guarantee of Google Play policy compliance; apps that are merely website wrappers may be rejected or require additional functionality.
+Only package websites you own or are authorized to use. A WebView wrapper is not automatically compliant with Google Play policies.
 
-## Customization
+## Android project
 
-- App name: `app/src/main/res/values/strings.xml`
-- Package ID: `app/build.gradle` → `applicationId`
-- App icon: replace files under `app/src/main/res/mipmap-*`
-- Initial URL: provided at workflow run time; local builds default to `https://example.com`.
+The Android Gradle project is in `github2apk/`. It uses JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, compile SDK 35, min SDK 23, and target SDK 35.
 
-## Local build
-
-Requires JDK 17 and Gradle 8.9. From the repository root:
+For a local build from the repository root:
 
 ```bash
-gradle assembleRelease -PSTART_URL=https://example.com
+gradle --no-daemon -p github2apk assembleRelease -PSTART_URL=https://example.com
 ```
-
-For a local release build, configure signing in `app/build.gradle` or use Android Studio's signing workflow. GitHub Actions handles signing automatically as described above.
