@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Github2Apk — Web to Android APK</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#26364f;--text:#eef4ff;--muted:#9fb0c9;--blue:#60a5fa;--green:#34d399}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#182b48 0,#0b1220 55%);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:850px;margin:auto;padding:34px 18px 60px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}.logo{width:46px;height:46px;border:1px solid #47658e;border-radius:14px;display:grid;place-items:center;font-size:24px;font-weight:800;color:#93c5fd;background:#14243b}.brand small{display:block;color:var(--muted);margin-top:2px}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.08;margin:0 0 12px;letter-spacing:-1.3px}p{color:var(--muted);line-height:1.6}.card{background:rgba(18,29,48,.94);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:22px;box-shadow:0 18px 55px #0003}.label{display:block;font-weight:650;margin:0 0 9px}input{width:100%;border:1px solid #3b506f;background:#0b1526;color:var(--text);padding:15px 14px;border-radius:12px;font-size:16px;outline:none}input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #60a5fa22}.hint{font-size:13px;margin:9px 0 16px}.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:12px;padding:14px 18px;font-weight:750;font-size:15px;background:#2563eb;color:white;text-decoration:none;cursor:pointer;width:100%}.btn:disabled{opacity:.55;cursor:not-allowed}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.step{padding:13px;border:1px solid var(--line);border-radius:13px;color:var(--muted);font-size:13px}.step b{display:block;color:var(--text);font-size:14px;margin-bottom:5px}.status{min-height:24px;color:#fbbf24;font-size:14px;margin-top:12px}.history-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.history-head h2{margin:0;font-size:20px}.refresh{background:transparent;color:#93c5fd;border:1px solid var(--line);border-radius:9px;padding:8px 11px}.run{padding:14px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:14px;align-items:center}.run:first-of-type{margin-top:14px}.run a{color:#bfdbfe;text-decoration:none;font-weight:650}.meta{color:var(--muted);font-size:13px;margin-top:5px}.badge{white-space:nowrap;font-size:12px;border-radius:999px;padding:5px 9px;background:#26364f;color:#dbeafe}.success{background:#064e3b;color:#a7f3d0}.failure{background:#7f1d1d;color:#fecaca}.pending{background:#713f12;color:#fde68a}.empty{color:var(--muted);padding:16px 0}.foot{font-size:12px;color:#8293ad;text-align:center;margin-top:26px}.warning{font-size:13px;color:#fcd38d;margin-top:12px}
+@media(max-width:600px){.steps{grid-template-columns:1fr}.card{padding:18px}.run{align-items:flex-start}}
+</style>
+</head>
+<body><main>
+<div class="brand"><div class="logo">R</div><div><strong>ROLINKNET · Github2Apk</strong><small>Native Android WebView Builder</small></div></div>
+<h1>Ubah website menjadi APK Android.</h1>
+<p>Masukkan alamat website HTTPS. Github2Apk akan menyiapkan proses build melalui GitHub Actions dan menghasilkan APK yang bisa diunduh.</p>
+<section class="card">
+<label class="label" for="site">Alamat website</label>
+<input id="site" type="url" inputmode="url" placeholder="https://contoh.com" autocomplete="url">
+<div class="hint">Gunakan alamat HTTPS lengkap. Contoh: https://rolinknet.id</div>
+<button class="btn" id="build">Salin URL &amp; buka GitHub Actions</button>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<div class="warning">Demi keamanan, dashboard ini tidak menyimpan token GitHub. Setelah halaman Actions terbuka, tekan <b>Run workflow</b> dan tempel URL pada kolom website_url.</div>
+<div class="steps"><div class="step"><b>1 · Masukkan URL</b>Gunakan alamat HTTPS yang kamu miliki atau berhak kemas.</div><div class="step"><b>2 · Jalankan build</b>Tempel URL di formulir GitHub Actions.</div><div class="step"><b>3 · Unduh APK</b>Setelah sukses, buka Artifacts pada detail build.</div></div>
+</section>
+<section class="card">
+<div class="history-head"><h2>Riwayat build terbaru</h2><button class="refresh" id="refresh">Muat ulang</button></div>
+<div id="runs" class="empty">Memuat riwayat…</div>
+</section>
+<div class="foot">Build dilakukan oleh GitHub Actions · APK ditandatangani oleh konfigurasi repository.</div>
+</main>
+<script>
+const owner="giatnoamd-code",repo="rolinknet";
+const workflow="https://github.com/"+owner+"/"+repo+"/actions/workflows/build-apk.yml";
+const site=document.getElementById("site"),status=document.getElementById("status");
+site.value=localStorage.getItem("github2apk_last_url")||"";
+document.getElementById("build").addEventListener("click",async()=>{
+ const value=site.value.trim();
+ let parsed;
+ try{parsed=new URL(value)}catch{status.textContent="Alamat URL belum valid. Periksa kembali.";return}
+ if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password){status.textContent="URL harus HTTPS dan tidak boleh berisi username/password.";return}
+ localStorage.setItem("github2apk_last_url",value);
+ try{await navigator.clipboard.writeText(value);status.textContent="URL berhasil disalin. Tempel di kolom website_url pada halaman Actions."}
+ catch{status.textContent="Salin URL dari kolom di atas, lalu tempel di halaman Actions."}
+ window.location.href=workflow;
+});
+const runs=document.getElementById("runs");
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadRuns(){
+ runs.className="empty";runs.textContent="Memuat riwayat…";
+ try{
+  const res=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/actions/workflows/build-apk.yml/runs?per_page=8",{headers:{Accept:"application/vnd.github+json"}});
+  if(!res.ok)throw new Error("GitHub API: "+res.status);
+  const data=await res.json();
+  if(!data.workflow_runs?.length){runs.textContent="Belum ada riwayat build.";return}
+  runs.className="";
+  runs.innerHTML=data.workflow_runs.map(r=>{
+   const state=r.status==="completed"?(r.conclusion==="success"?"success":"failure"):"pending";
+   const label=r.status==="completed"?(r.conclusion==="success"?"Berhasil":"Gagal"):(r.status==="in_progress"?"Sedang berjalan":"Mengantre");
+   const date=new Date(r.created_at).toLocaleString("id-ID");
+   return '<div class="run"><div><a href="'+escapeHtml(r.html_url)+'" target="_blank" rel="noopener">Build #'+r.run_number+' · '+escapeHtml(r.name)+'</a><div class="meta">'+date+' · '+escapeHtml(r.head_branch)+'</div></div><span class="badge '+state+'">'+label+'</span></div>'
+  }).join("");
+ }catch(e){runs.textContent="Riwayat belum bisa dimuat. Buka halaman Actions GitHub untuk melihat status build."}
+}
+document.getElementById("refresh").addEventListener("click",loadRuns);loadRuns();
+</script></body></html>
