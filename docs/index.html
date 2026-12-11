@@ -58,9 +58,7 @@ applyDashboardTheme(savedTheme);themeSelect.addEventListener("change",()=>{local
 const owner="giatnoamd-code",repo="rolinknet";
 const workflow="https://github.com/"+owner+"/"+repo+"/actions/workflows/build-apk.yml";
 const site=document.getElementById("site"),status=document.getElementById("status");
-const appName=document.getElementById("appName"),appId=document.getElementById("appId"),themeMode=document.getElementById("themeMode");
-themeMode.value=localStorage.getItem("github2apk_theme_mode")||"default";
-themeMode.addEventListener("change",()=>localStorage.setItem("github2apk_theme_mode",themeMode.value));
+const appName=document.getElementById("appName"),appId=document.getElementById("appId");
 site.value=localStorage.getItem("github2apk_last_url")||"";
 appName.value=localStorage.getItem("github2apk_app_name")||"";
 appId.value=localStorage.getItem("github2apk_app_id")||"";
