@@ -53,7 +53,7 @@ document.getElementById("build").addEventListener("click",async()=>{
  if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password){status.textContent="URL harus HTTPS dan tidak boleh berisi username/password.";return}
  const name=appName.value.trim(),id=appId.value.trim();
  if(!name||name.length>40){status.textContent="Isi nama aplikasi 1–40 karakter.";return}
- if(!/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)){status.textContent="Application ID tidak valid. Contoh: id.rolinknet.tokoku";return}
+ if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(id)){status.textContent="Application ID tidak valid. Contoh: id.rolinknet.tokoku";return}
  localStorage.setItem("github2apk_last_url",value);
  localStorage.setItem("github2apk_app_name",name);
  localStorage.setItem("github2apk_app_id",id);
