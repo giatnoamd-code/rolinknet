@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         cookies.setAcceptThirdPartyCookies(webView, false);
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            WebView.enableSafeBrowsing(this, null);
+            WebView.startSafeBrowsing(this, null);
         }
 
         webView.setWebChromeClient(new WebChromeClient());
