@@ -30,7 +30,7 @@ if (buildVersionCode < 1) {
 
 android {
     namespace 'id.rolinknet.github2apk'
-    compileSdk 35
+    compileSdkVersion 35
 
     defaultConfig {
         applicationId appId
