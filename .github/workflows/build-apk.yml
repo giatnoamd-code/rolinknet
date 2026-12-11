@@ -4,8 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       website_url:
-        description: "Website URL (HTTPS only), e.g. https://example.com"
+        description: "Website URL (HTTPS only)"
         required: true
+        type: string
+      app_name:
+        description: "Nama aplikasi yang tampil di Android (maks. 40 karakter)"
+        required: true
+        default: "WebView APK"
+        type: string
+      application_id:
+        description: "ID unik aplikasi; gunakan ID yang sama untuk update"
+        required: true
+        default: "id.rolinknet.github2apk"
         type: string
 
 permissions:
@@ -23,20 +33,28 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Validate website URL
+      - name: Validate build inputs
         env:
           WEBSITE_URL: ${{ inputs.website_url }}
+          APP_NAME: ${{ inputs.app_name }}
+          APP_ID: ${{ inputs.application_id }}
         run: |
           python3 - <<'PY'
-          import os
+          import os, re
           from urllib.parse import urlsplit
-          value = os.environ["WEBSITE_URL"].strip()
-          parsed = urlsplit(value)
+          url = os.environ["WEBSITE_URL"].strip()
+          parsed = urlsplit(url)
           if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or parsed.password:
-              raise SystemExit("Invalid URL. Enter a valid HTTPS URL without embedded username/password.")
-          if any(ord(c) < 32 for c in value):
-              raise SystemExit("URL contains invalid control characters.")
-          print("Website URL accepted.")
+              raise SystemExit("URL harus HTTPS valid tanpa username/password.")
+          if any(ord(c) < 32 for c in url):
+              raise SystemExit("URL mengandung karakter kontrol.")
+          name = os.environ["APP_NAME"].strip()
+          if not name or len(name) > 40:
+              raise SystemExit("Nama aplikasi wajib 1–40 karakter.")
+          app_id = os.environ["APP_ID"].strip()
+          if len(app_id) > 150 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", app_id):
+              raise SystemExit("Application ID tidak valid. Contoh: id.rolinknet.tokoku")
+          print("Input build valid.")
           PY
 
       - name: Set up JDK 17
@@ -61,15 +79,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/signing"
           if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEY_ALIAS_SECRET:-}" ] && [ -n "${KEYSTORE_PASSWORD_SECRET:-}" ] && [ -n "${KEY_PASSWORD_SECRET:-}" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD_SECRET" -alias "$KEY_ALIAS_SECRET" >/dev/null
             {
               echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/signing/release.jks"
               echo "ANDROID_KEY_ALIAS=$KEY_ALIAS_SECRET"
               echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD_SECRET"
               echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD_SECRET"
             } >> "$GITHUB_ENV"
-            echo "Using repository-provided persistent signing key."
+            echo "Using persistent repository signing key."
           else
-            echo "::warning::No complete signing secrets found. A temporary signing key will be generated. This APK cannot be updated by later builds signed with another temporary key."
+            echo "::warning::Persistent signing secrets are not configured. This build uses a temporary key; it cannot update an APK signed by a different key."
             PASS="$(openssl rand -hex 24)"
             keytool -genkeypair -v \
               -keystore "$RUNNER_TEMP/signing/temporary.jks" \
@@ -85,17 +104,28 @@ jobs:
           fi
 
       - name: Build signed release APK
-        run: |
-          gradle --no-daemon -p github2apk assembleRelease "-PSTART_URL=$WEBSITE_URL"
         env:
           WEBSITE_URL: ${{ inputs.website_url }}
+          APP_NAME: ${{ inputs.app_name }}
+          APP_ID: ${{ inputs.application_id }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle --no-daemon -p github2apk assembleRelease \
+            "-PSTART_URL=$WEBSITE_URL" \
+            "-PAPP_NAME=$APP_NAME" \
+            "-PAPP_ID=$APP_ID" \
+            "-PVERSION_CODE=$VERSION_CODE"
 
       - name: Prepare APK artifact
+        env:
+          APP_NAME: ${{ inputs.app_name }}
         run: |
           set -euo pipefail
           mkdir -p output
-          cp github2apk/app/build/outputs/apk/release/app-release.apk output/webview-app.apk
-          sha256sum output/webview-app.apk > output/SHA256SUMS.txt
+          SAFE_NAME="$(echo "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]/-/g; s/--*/-/g; s/^-//; s/-$//')"
+          [ -n "$SAFE_NAME" ] || SAFE_NAME="webview-app"
+          cp github2apk/app/build/outputs/apk/release/app-release.apk "output/$SAFE_NAME.apk"
+          sha256sum "output/$SAFE_NAME.apk" > output/SHA256SUMS.txt
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
