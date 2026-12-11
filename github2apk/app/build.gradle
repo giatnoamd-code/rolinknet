@@ -5,6 +5,10 @@ plugins {
 }
 
 def startUrl = providers.gradleProperty("START_URL").orElse("https://example.com").get().trim()
+def appName = providers.gradleProperty("APP_NAME").orElse("WebView APK").get().trim()
+def appId = providers.gradleProperty("APP_ID").orElse("id.rolinknet.github2apk").get().trim()
+def buildVersionCode = providers.gradleProperty("VERSION_CODE").orElse("1").get().toInteger()
+
 def parsedUrl
 try {
     parsedUrl = new URI(startUrl)
@@ -14,17 +18,27 @@ try {
 if (parsedUrl.scheme != "https" || !parsedUrl.host || parsedUrl.userInfo != null) {
     throw new GradleException("START_URL must be a valid HTTPS URL without embedded credentials.")
 }
+if (!(appId ==~ /[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+/)) {
+    throw new GradleException("APP_ID must be a valid Android application ID, e.g. id.rolinknet.mysite")
+}
+if (appName.isEmpty() || appName.length() > 40) {
+    throw new GradleException("APP_NAME must contain 1 to 40 characters.")
+}
+if (buildVersionCode < 1) {
+    throw new GradleException("VERSION_CODE must be a positive integer.")
+}
 
 android {
     namespace 'id.rolinknet.github2apk'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'id.rolinknet.github2apk'
+        applicationId appId
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode buildVersionCode
+        versionName "1.0." + buildVersionCode
+        manifestPlaceholders = [appLabel: appName]
         buildConfigField 'String', 'START_URL', JsonOutput.toJson(startUrl)
     }
 
