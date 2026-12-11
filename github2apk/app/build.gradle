@@ -1,0 +1,66 @@
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application'
+}
+
+def startUrl = providers.gradleProperty("START_URL").orElse("https://example.com").get().trim()
+def parsedUrl
+try {
+    parsedUrl = new URI(startUrl)
+} catch (Exception ignored) {
+    throw new GradleException("START_URL is not a valid URL.")
+}
+if (parsedUrl.scheme != "https" || !parsedUrl.host || parsedUrl.userInfo != null) {
+    throw new GradleException("START_URL must be a valid HTTPS URL without embedded credentials.")
+}
+
+android {
+    namespace 'id.rolinknet.github2apk'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'id.rolinknet.github2apk'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'START_URL', JsonOutput.toJson(startUrl)
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
