@@ -90,7 +90,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 async function loadRuns(){
  runs.className="empty";runs.textContent="Memuat riwayat…";
  try{
-  const res=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/actions/workflows/build-apk.yml/runs?per_page=8",{headers:{Accept:"application/vnd.github+json"}});
+  const res=await fetch("https://api.github.com/repos/"+owner+"/"+repo+"/actions/workflows/build-apk.yml/runs?per_page=3",{headers:{Accept:"application/vnd.github+json"}});
   if(!res.ok)throw new Error("GitHub API: "+res.status);
   const data=await res.json();
   if(!data.workflow_runs?.length){runs.textContent="Belum ada riwayat build.";return}
