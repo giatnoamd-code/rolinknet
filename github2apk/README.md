@@ -17,15 +17,27 @@ The static dashboard is in `docs/index.html`. It validates an HTTPS URL, copies 
 
    `https://giatnoamd-code.github.io/rolinknet/`
 
+## App identity and updates
+
+Each build now accepts three identity inputs:
+
+- `website_url`: HTTPS website to load.
+- `app_name`: label displayed under the Android launcher icon (1–40 characters).
+- `application_id`: unique Android package ID, for example `id.rolinknet.tokoku`.
+
+Use a different `application_id` for each separate app. To update an existing app, keep both its `application_id` and its signing keystore unchanged. The workflow increments `versionCode` automatically on every run.
+
+**Important for the first persistent-key migration:** APKs built before a persistent keystore is configured were signed with temporary keys. Android will reject an update signed with a different key. Uninstall that earlier test APK once, install the first APK signed with the permanent key, and future builds using that same key can update it normally. Uninstalling removes the app's local data.
+
 ## Build an APK
 
 1. Open **Actions → Build WebView APK → Run workflow**.
-2. Enter a complete HTTPS website URL.
+2. Enter a complete HTTPS website URL, app display name, and application ID.
 3. When the run finishes successfully, open the run and download the `webview-apk` artifact.
 4. Extract the ZIP. It contains `webview-app.apk` and `SHA256SUMS.txt`.
 5. Install the APK on Android.
 
-The workflow validates the URL, builds the release APK, signs it, and retains the artifact for 14 days.
+The workflow validates the inputs, builds the release APK, increments the version code, signs it, and retains the artifact for 14 days. Configure the persistent signing secrets below before relying on in-place app updates.
 
 ## Persistent signing key — required for app updates
 
