@@ -2,6 +2,13 @@ package id.rolinknet.github2apk;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.webkit.PermissionRequest;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.SafeBrowsingResponse;
@@ -29,14 +36,42 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    private static final int MEDIA_PERMISSION_REQUEST = 1002;
+    private PermissionRequest pendingWebPermission;
+    private ProgressBar refreshIndicator;
+    private float touchStartY;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
-        setContentView(webView);
+        refreshIndicator = new ProgressBar(this);
+        FrameLayout.LayoutParams indicatorParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+        indicatorParams.topMargin = (int) (12 * getResources().getDisplayMetrics().density);
+        refreshIndicator.setVisibility(View.GONE);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(refreshIndicator, indicatorParams);
+        setContentView(root);
+
+        // Tarik ke bawah saat posisi halaman paling atas untuk memuat ulang.
+        webView.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                touchStartY = event.getY();
+            } else if (event.getAction() == MotionEvent.ACTION_UP) {
+                float deltaY = event.getY() - touchStartY;
+                if (deltaY > 140 * getResources().getDisplayMetrics().density && webView.getScrollY() == 0) {
+                    webView.reload();
+                    return false;
+                }
+            }
+            return false;
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -61,6 +96,38 @@ public class MainActivity extends Activity {
         }
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    String origin = request.getOrigin() != null ? request.getOrigin().getScheme() : null;
+                    if (origin == null || !"https".equalsIgnoreCase(origin)) {
+                        request.deny();
+                        return;
+                    }
+                    boolean needsCamera = false;
+                    boolean needsMic = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) needsCamera = true;
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) needsMic = true;
+                    }
+                    if (!needsCamera && !needsMic) {
+                        request.deny();
+                        return;
+                    }
+                    boolean cameraGranted = !needsCamera || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                    boolean micGranted = !needsMic || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                    if (cameraGranted && micGranted) {
+                        request.grant(request.getResources());
+                    } else {
+                        if (pendingWebPermission != null) pendingWebPermission.deny();
+                        pendingWebPermission = request;
+                        java.util.ArrayList<String> permissions = new java.util.ArrayList<>();
+                        if (needsCamera && !cameraGranted) permissions.add(Manifest.permission.CAMERA);
+                        if (needsMic && !micGranted) permissions.add(Manifest.permission.RECORD_AUDIO);
+                        requestPermissions(permissions.toArray(new String[0]), MEDIA_PERMISSION_REQUEST);
+                    }
+                });
+            }
             @Override
             public boolean onShowFileChooser(WebView view,
                     ValueCallback<Uri[]> filePath,
@@ -141,7 +208,14 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                refreshIndicator.setVisibility(View.VISIBLE);
                 super.onPageStarted(view, url, favicon);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                refreshIndicator.setVisibility(View.GONE);
+                super.onPageFinished(view, url);
             }
         });
 
@@ -149,6 +223,18 @@ public class MainActivity extends Activity {
             webView.loadUrl(BuildConfig.START_URL);
         } else {
             webView.restoreState(savedInstanceState);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == MEDIA_PERMISSION_REQUEST && pendingWebPermission != null) {
+            boolean granted = grantResults.length > 0;
+            for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
+            if (granted) pendingWebPermission.grant(pendingWebPermission.getResources());
+            else pendingWebPermission.deny();
+            pendingWebPermission = null;
         }
     }
 
