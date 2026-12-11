@@ -51,29 +51,6 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Theme mode: default follows website/device; light and dark request WebView rendering.
-        String themeMode = BuildConfig.THEME_MODE;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            if ("dark".equals(themeMode)) {
-                settings.setForceDark(WebSettings.FORCE_DARK_ON);
-                getWindow().setStatusBarColor(android.graphics.Color.rgb(18, 24, 38));
-                getWindow().setNavigationBarColor(android.graphics.Color.rgb(18, 24, 38));
-                getWindow().getDecorView().setSystemUiVisibility(0);
-            } else if ("light".equals(themeMode)) {
-                settings.setForceDark(WebSettings.FORCE_DARK_OFF);
-                getWindow().setStatusBarColor(android.graphics.Color.WHITE);
-                getWindow().setNavigationBarColor(android.graphics.Color.WHITE);
-                getWindow().getDecorView().setSystemUiVisibility(
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-            } else {
-                getWindow().setStatusBarColor(android.graphics.Color.rgb(245, 247, 250));
-                getWindow().setNavigationBarColor(android.graphics.Color.rgb(245, 247, 250));
-                getWindow().getDecorView().setSystemUiVisibility(
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-            }
-        }
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
