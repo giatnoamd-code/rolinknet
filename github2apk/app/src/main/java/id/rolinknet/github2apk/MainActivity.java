@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
                 Uri downloadUri = Uri.parse(url);
                 if ("blob".equalsIgnoreCase(downloadUri.getScheme())) {
                     String safeUrl = url.replace("\\", "\\\\").replace("'", "\\'");
-                    webView.evaluateJavascript("(function(){var u='" + safeUrl + "';fetch(u).then(function(r){return r.blob()}).then(function(b){var fr=new FileReader();fr.onloadend=function(){AndroidDownload.save(fr.result.split(',')[1], b.type || 'application/octet-stream', 'rolinknet-apk.zip')};fr.readAsDataURL(b)}).catch(function(e){AndroidDownload.fail(String(e))})})()", null);
+                    webView.evaluateJavascript("(function(){var u='" + safeUrl + "';var a=Array.from(document.querySelectorAll('a')).find(function(x){return x.href===u});var name=a&&a.download?a.download:'rolinknet.apk';fetch(u).then(function(r){return r.blob()}).then(function(b){var fr=new FileReader();fr.onloadend=function(){AndroidDownload.save(fr.result.split(',')[1], 'application/vnd.android.package-archive', name)};fr.readAsDataURL(b)}).catch(function(e){AndroidDownload.fail(String(e))})})()", null);
                     return;
                 }
                 if (downloadUri.getScheme() == null || !downloadUri.getScheme().equalsIgnoreCase("https")) {
