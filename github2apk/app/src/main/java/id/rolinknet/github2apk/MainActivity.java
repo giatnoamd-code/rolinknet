@@ -204,11 +204,63 @@ public class MainActivity extends Activity {
             }
 
             private boolean handleNavigation(Uri uri) {
+                if (uri == null) return true;
                 String scheme = uri.getScheme();
-                if (scheme != null && scheme.equalsIgnoreCase("https") && uri.getHost() != null) {
-                    return false;
+                String host = uri.getHost();
+
+                // HTTPS tetap berada di WebView, kecuali endpoint autentikasi Google
+                // yang harus memakai browser eksternal (Google tidak mengizinkan OAuth di WebView tertanam).
+                if ("https".equalsIgnoreCase(scheme) && host != null) {
+                    String h = host.toLowerCase(java.util.Locale.ROOT);
+                    boolean googleAuth = h.equals("accounts.google.com")
+                            || h.equals("oauth2.googleapis.com")
+                            || h.equals("myaccount.google.com")
+                            || (h.equals("www.google.com") && uri.getPath() != null
+                                && (uri.getPath().startsWith("/signin") || uri.getPath().startsWith("/accounts")));
+                    if (!googleAuth) return false;
+                    try {
+                        Intent browser = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(browser);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Browser untuk login Google tidak tersedia.", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
                 }
-                // Never load HTTP, file:, content:, intent:, javascript: or unknown schemes.
+
+                // Skema eksternal yang umum dan memiliki tujuan Android yang jelas.
+                if ("tel".equalsIgnoreCase(scheme) || "mailto".equalsIgnoreCase(scheme)
+                        || "sms".equalsIgnoreCase(scheme) || "smsto".equalsIgnoreCase(scheme)
+                        || "geo".equalsIgnoreCase(scheme)
+                        || "whatsapp".equalsIgnoreCase(scheme)) {
+                    try {
+                        Intent external = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(external);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Aplikasi untuk tautan ini tidak tersedia.", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
+
+                // Dukungan intent:// dibatasi: hanya boleh meluncurkan intent ACTION_VIEW
+                // yang valid; fallback HTTP/HTTPS tidak dimuat di WebView jika bukan HTTPS.
+                if ("intent".equalsIgnoreCase(scheme)) {
+                    try {
+                        Intent external = Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME);
+                        if (external.getPackage() != null
+                                && getPackageManager().getLaunchIntentForPackage(external.getPackage()) != null) {
+                            startActivity(external);
+                        } else if (external.getData() != null
+                                && "https".equalsIgnoreCase(external.getData().getScheme())) {
+                            startActivity(new Intent(Intent.ACTION_VIEW, external.getData()));
+                        } else {
+                            Toast.makeText(MainActivity.this, "Tujuan tautan tidak diizinkan atau tidak tersedia.", Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Tidak dapat membuka tautan aplikasi.", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
+
                 Toast.makeText(MainActivity.this, "Tautan non-HTTPS diblokir demi keamanan.", Toast.LENGTH_SHORT).show();
                 return true;
             }
