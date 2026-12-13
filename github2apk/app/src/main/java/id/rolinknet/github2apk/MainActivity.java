@@ -208,19 +208,29 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme();
                 String host = uri.getHost();
 
-                // Untuk Lynk.id, mulai OAuth dari browser eksternal sejak endpoint
-                // awal /auth/google. Dengan begitu pembuatan state, halaman Google,
-                // dan callback /auth/google/... berlangsung dalam satu sesi browser.
-                // Jangan memulai OAuth di WebView lalu memindahkan callback ke Chrome.
+                // OAuth Google harus dimulai dari halaman situs asal di browser,
+                // bukan mengirim endpoint /auth/google atau accounts.google.com
+                // yang state/cookie awalnya dibuat di WebView. Pengguna lalu menekan
+                // tombol Google sekali lagi di Chrome agar state dibuat di sesi Chrome.
                 if ("https".equalsIgnoreCase(scheme) && host != null) {
                     String h = host.toLowerCase(java.util.Locale.ROOT);
                     String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
-                    boolean lynkGoogleOAuth = (h.equals("lynk.id") || h.endsWith(".lynk.id"))
+                    boolean lynkOAuthEntry = (h.equals("lynk.id") || h.endsWith(".lynk.id"))
                             && path.startsWith("/auth/google");
-                    if (lynkGoogleOAuth) {
+                    boolean googleIdentityPage = h.equals("accounts.google.com")
+                            || h.equals("oauth2.googleapis.com")
+                            || h.equals("myaccount.google.com")
+                            || (h.equals("www.google.com") && (path.startsWith("/signin") || path.startsWith("/accounts")));
+                    if (lynkOAuthEntry || googleIdentityPage) {
                         try {
-                            Intent browser = new Intent(Intent.ACTION_VIEW, uri);
-                            startActivity(browser);
+                            String sourcePage = webView.getUrl();
+                            Uri launchUri = sourcePage != null
+                                    && "https".equalsIgnoreCase(Uri.parse(sourcePage).getScheme())
+                                    ? Uri.parse(sourcePage) : uri;
+                            startActivity(new Intent(Intent.ACTION_VIEW, launchUri));
+                            Toast.makeText(MainActivity.this,
+                                    "Halaman login dibuka di Chrome. Tekan tombol Google kembali di Chrome.",
+                                    Toast.LENGTH_LONG).show();
                         } catch (Exception e) {
                             Toast.makeText(MainActivity.this, "Browser untuk login Google tidak tersedia.", Toast.LENGTH_LONG).show();
                         }
