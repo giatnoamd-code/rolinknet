@@ -208,10 +208,24 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme();
                 String host = uri.getHost();
 
-                // Seluruh alur HTTPS, termasuk OAuth Google dan callback ke situs,
-                // dipertahankan dalam WebView yang sama agar cookie/sesi dan parameter
-                // OAuth state tidak terpecah antara WebView dan browser eksternal.
+                // Untuk Lynk.id, mulai OAuth dari browser eksternal sejak endpoint
+                // awal /auth/google. Dengan begitu pembuatan state, halaman Google,
+                // dan callback /auth/google/... berlangsung dalam satu sesi browser.
+                // Jangan memulai OAuth di WebView lalu memindahkan callback ke Chrome.
                 if ("https".equalsIgnoreCase(scheme) && host != null) {
+                    String h = host.toLowerCase(java.util.Locale.ROOT);
+                    String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(java.util.Locale.ROOT);
+                    boolean lynkGoogleOAuth = (h.equals("lynk.id") || h.endsWith(".lynk.id"))
+                            && path.startsWith("/auth/google");
+                    if (lynkGoogleOAuth) {
+                        try {
+                            Intent browser = new Intent(Intent.ACTION_VIEW, uri);
+                            startActivity(browser);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "Browser untuk login Google tidak tersedia.", Toast.LENGTH_LONG).show();
+                        }
+                        return true;
+                    }
                     return false;
                 }
 
