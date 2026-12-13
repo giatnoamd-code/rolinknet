@@ -263,7 +263,13 @@ public class MainActivity extends Activity {
                     return true;
                 }
 
-                Toast.makeText(MainActivity.this, "Tautan non-HTTPS diblokir demi keamanan.", Toast.LENGTH_SHORT).show();
+                String blockedScheme = scheme == null ? "(kosong)" : scheme;
+                String blockedHost = host == null ? "(tanpa-host)" : host;
+                String blockedPath = uri.getPath() == null ? "" : uri.getPath();
+                // Diagnostik aman: tampilkan skema/host/path saja, tanpa query atau token OAuth.
+                Toast.makeText(MainActivity.this,
+                        "Tautan diblokir: " + blockedScheme + "://" + blockedHost + blockedPath,
+                        Toast.LENGTH_LONG).show();
                 return true;
             }
 
