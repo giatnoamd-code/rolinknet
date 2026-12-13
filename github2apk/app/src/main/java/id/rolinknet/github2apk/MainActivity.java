@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
                     String h = host.toLowerCase(java.util.Locale.ROOT);
                     if (h.equals("lynk.id") || h.endsWith(".lynk.id")) {
                         Uri secureUri = uri.buildUpon().scheme("https").build();
-                        view.loadUrl(secureUri.toString());
+                        webView.loadUrl(secureUri.toString());
                         return true;
                     }
                 }
