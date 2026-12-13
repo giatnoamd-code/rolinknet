@@ -208,6 +208,18 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme();
                 String host = uri.getHost();
 
+                // Lynk memiliki tautan/form lama yang kadang menghasilkan http://lynk.id.
+                // Host yang sama sudah mendukung HTTPS, jadi naikkan skema ke HTTPS
+                // sebelum navigasi. Jangan mengaktifkan cleartext HTTP secara global.
+                if ("http".equalsIgnoreCase(scheme) && host != null) {
+                    String h = host.toLowerCase(java.util.Locale.ROOT);
+                    if (h.equals("lynk.id") || h.endsWith(".lynk.id")) {
+                        Uri secureUri = uri.buildUpon().scheme("https").build();
+                        view.loadUrl(secureUri.toString());
+                        return true;
+                    }
+                }
+
                 // OAuth Google harus dimulai dari halaman situs asal di browser,
                 // bukan mengirim endpoint /auth/google atau accounts.google.com
                 // yang state/cookie awalnya dibuat di WebView. Pengguna lalu menekan
