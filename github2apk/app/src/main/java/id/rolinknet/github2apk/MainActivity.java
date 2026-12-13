@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
 
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
-        cookies.setAcceptThirdPartyCookies(webView, false);
+        cookies.setAcceptThirdPartyCookies(webView, true);
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             WebView.startSafeBrowsing(this, null);
@@ -208,23 +208,11 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme();
                 String host = uri.getHost();
 
-                // HTTPS tetap berada di WebView, kecuali endpoint autentikasi Google
-                // yang harus memakai browser eksternal (Google tidak mengizinkan OAuth di WebView tertanam).
+                // Seluruh alur HTTPS, termasuk OAuth Google dan callback ke situs,
+                // dipertahankan dalam WebView yang sama agar cookie/sesi dan parameter
+                // OAuth state tidak terpecah antara WebView dan browser eksternal.
                 if ("https".equalsIgnoreCase(scheme) && host != null) {
-                    String h = host.toLowerCase(java.util.Locale.ROOT);
-                    boolean googleAuth = h.equals("accounts.google.com")
-                            || h.equals("oauth2.googleapis.com")
-                            || h.equals("myaccount.google.com")
-                            || (h.equals("www.google.com") && uri.getPath() != null
-                                && (uri.getPath().startsWith("/signin") || uri.getPath().startsWith("/accounts")));
-                    if (!googleAuth) return false;
-                    try {
-                        Intent browser = new Intent(Intent.ACTION_VIEW, uri);
-                        startActivity(browser);
-                    } catch (Exception e) {
-                        Toast.makeText(MainActivity.this, "Browser untuk login Google tidak tersedia.", Toast.LENGTH_LONG).show();
-                    }
-                    return true;
+                    return false;
                 }
 
                 // Skema eksternal yang umum dan memiliki tujuan Android yang jelas.
